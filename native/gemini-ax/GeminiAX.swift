@@ -826,7 +826,8 @@ final class Monitor {
                     }
                 }
                 cleanTitle = cleanTitle.trimmingCharacters(in: CharacterSet(charactersIn: "“”\"' "))
-                let isCurrent = !activeTitle.isEmpty && (cleanTitle == activeTitle || activeTitle.hasPrefix(cleanTitle))
+                let isSelected = (axValue(element, kAXSelectedAttribute) as? Bool) == true
+                let isCurrent = isSelected || (!activeTitle.isEmpty && (cleanTitle == activeTitle || activeTitle.hasPrefix(cleanTitle) || cleanTitle.hasPrefix(activeTitle)))
                 results.append(SidebarConversation(
                     id: id,
                     title: cleanTitle.isEmpty ? id : cleanTitle,

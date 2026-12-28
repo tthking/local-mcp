@@ -362,21 +362,31 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         patrolWork?.cancel()
-        let returnWork = DispatchWorkItem { [weak self] in
+        schedulePatrolReturn(after: 2.3, attempt: 0)
+    }
+
+    private func schedulePatrolReturn(after delay: TimeInterval, attempt: Int) {
+        patrolWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.patrolWork = nil
+            guard self.patrolInProgress else { return }
+            if self.approving && attempt < 4 {
+                self.schedulePatrolReturn(after: 0.8, attempt: attempt + 1)
+                return
+            }
             let returnID = self.patrolReturnID
             self.patrolReturnID = nil
             self.patrolInProgress = false
             let anyEvent = CGEventType(rawValue: ~0)!
             let recentIdle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyEvent)
-            if recentIdle >= 1.5, let returnID, !self.approving {
+            if recentIdle >= 0.8, let returnID {
                 _ = self.monitor?.pressSidebarConversation(id: returnID)
             }
             self.monitor?.scheduleScan()
         }
-        patrolWork = returnWork
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.3, execute: returnWork)
+        patrolWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func updatePending(count cardCount: Int, reviews allReviews: [CommandReview]) {
@@ -654,6 +664,9 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.approveReview(candidate) { [weak self, weak monitor] result in
             guard let self, let monitor, self.monitor === monitor else { return }
             self.approving = false
+            if self.patrolInProgress && self.patrolReturnID != nil {
+                self.schedulePatrolReturn(after: 0.45, attempt: 0)
+            }
             var refresh = true
             switch result {
             case .changed:
