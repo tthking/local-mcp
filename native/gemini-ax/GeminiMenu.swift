@@ -336,7 +336,7 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let conversations = monitor.listSidebarConversations()
         let now = Date()
         let candidates = conversations
-            .filter { !$0.isCurrent && $0.isActiveTask }
+            .filter { !$0.isCurrent && $0.isWaiting }
             .filter { conv in
                 guard let last = lastPatrolledAt[conv.id] else { return true }
                 return now.timeIntervalSince(last) >= patrolCooldown

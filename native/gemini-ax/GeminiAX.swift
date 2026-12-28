@@ -798,29 +798,29 @@ final class Monitor {
 
         var results: [SidebarConversation] = []
         var visited = 0
-        let maxNodes = 400
+        let maxNodes = 600
 
-        func walk(_ element: AXUIElement, depth: Int, inSidebar: Bool) {
-            if depth > 8 || visited >= maxNodes { return }
+        func walk(_ element: AXUIElement, depth: Int) {
+            if depth > 12 || visited >= maxNodes { return }
             visited += 1
             let role = (axValue(element, kAXRoleAttribute) as? String) ?? ""
             let id = (axValue(element, kAXIdentifierAttribute) as? String) ?? ""
             let desc = (axValue(element, kAXDescriptionAttribute) as? String) ?? ""
-            let nowInSidebar = inSidebar || role == "AXOutline"
 
             if role == "AXButton" && id.hasPrefix("sidebar.conversation.") {
                 let lower = desc.lowercased()
-                let isWaiting = lower.contains("等待输入") || lower.contains("需要输入") ||
-                    lower.contains("需要确认") || lower.contains("待确认") ||
-                    lower.contains("waiting for input") || lower.contains("needs input") ||
-                    lower.contains("needs attention")
+                let isWaiting = lower.contains("需要注意") || lower.contains("等待输入") ||
+                    lower.contains("需要输入") || lower.contains("需要确认") || lower.contains("待确认") ||
+                    lower.contains("needs attention") || lower.contains("waiting for input") ||
+                    lower.contains("needs input")
                 let isActive = isWaiting || lower.contains("进行中") || lower.contains("in progress")
                 var cleanTitle = desc.trimmingCharacters(in: .whitespacesAndNewlines)
                 for sep in ["，", ","] {
                     if let range = cleanTitle.range(of: sep, options: .backwards) {
                         let tail = cleanTitle[range.upperBound...].lowercased()
-                        if tail.contains("进行中") || tail.contains("等待") || tail.contains("需要") ||
-                            tail.contains("progress") || tail.contains("waiting") || tail.contains("needs") {
+                        if tail.contains("进行中") || tail.contains("注意") || tail.contains("等待") ||
+                            tail.contains("需要") || tail.contains("progress") ||
+                            tail.contains("attention") || tail.contains("waiting") || tail.contains("needs") {
                             cleanTitle = String(cleanTitle[..<range.lowerBound])
                         }
                     }
@@ -839,16 +839,16 @@ final class Monitor {
                 return
             }
 
-            if !nowInSidebar && (role == "AXScrollArea" || role == "AXWebArea") {
+            if role == "AXWebArea" || role == "AXTextArea" || role == "AXHeading" {
                 return
             }
             for child in (axValue(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
-                walk(child, depth: depth + 1, inSidebar: nowInSidebar)
+                walk(child, depth: depth + 1)
                 if visited >= maxNodes { break }
             }
         }
 
-        walk(window, depth: 0, inSidebar: false)
+        walk(window, depth: 0)
         return results
     }
 
