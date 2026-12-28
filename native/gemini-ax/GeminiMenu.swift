@@ -36,6 +36,7 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var attemptedReviews: [CommandReview] = []
     private var retryCounts: [String: Int] = [:]
     private var patrolInProgress = false
+    private var patrolTargetID: String?
     private var patrolReturnID: String?
     private var patrolWork: DispatchWorkItem?
     private var lastPatrolledAt: [String: Date] = [:]
@@ -354,6 +355,7 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard monitor.pressSidebarConversation(id: target.id) else { return }
 
         patrolInProgress = true
+        patrolTargetID = target.id
         patrolReturnID = originalID
         updateStatus("正在巡检后台会话：\(target.title)")
 
@@ -375,13 +377,16 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.schedulePatrolReturn(after: 0.8, attempt: attempt + 1)
                 return
             }
+            let targetID = self.patrolTargetID
             let returnID = self.patrolReturnID
+            self.patrolTargetID = nil
             self.patrolReturnID = nil
             self.patrolInProgress = false
-            let anyEvent = CGEventType(rawValue: ~0)!
-            let recentIdle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyEvent)
-            if recentIdle >= 0.8, let returnID {
-                _ = self.monitor?.pressSidebarConversation(id: returnID)
+            if let returnID {
+                let currentID = self.monitor?.listSidebarConversations().first(where: { $0.isCurrent })?.id
+                if currentID == nil || currentID == targetID {
+                    _ = self.monitor?.pressSidebarConversation(id: returnID)
+                }
             }
             self.monitor?.scheduleScan()
         }
