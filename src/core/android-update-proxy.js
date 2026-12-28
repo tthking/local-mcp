@@ -4,7 +4,7 @@ import systemProxy from "./system-proxy.cjs";
 import updateDownload from "./update-download.cjs";
 import updateState from "./update-state.cjs";
 
-export const ANDROID_UPDATE_REPO = "ssesweb/local-mcp";
+export const ANDROID_UPDATE_REPO = "tthking/local-mcp";
 export const ANDROID_UPDATE_MAX_APK_BYTES = 80 * 1024 * 1024;
 export const ANDROID_UPDATE_MAX_MANIFEST_BYTES = 128 * 1024;
 export const ANDROID_UPDATE_DEFAULT_CACHE_TTL_MS = 60 * 1000;

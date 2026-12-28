@@ -121,7 +121,7 @@ function buildUrlFromMirrorBase(base, primaryUrl, relativePath) {
       }
     } catch {}
     if (!ghPath) {
-      ghPath = relativePath.startsWith("/releases/") ? `/ssesweb/local-mcp${relativePath}` : relativePath;
+      ghPath = relativePath.startsWith("/releases/") ? `/tthking/local-mcp${relativePath}` : relativePath;
     }
     return `${cleanBase}${ghPath}`;
   }
@@ -199,10 +199,9 @@ function normalizeBandwidthLimitBytesPerSec(value, fallback = 0) {
 function isBuiltInTrustedUpdateUrl(parsed) {
   const host = parsed.hostname.toLowerCase();
   const pathname = parsed.pathname || "";
-  if (host === "github.com") return pathname.startsWith("/ssesweb/local-mcp/");
+  if (host === "github.com") return pathname.startsWith("/tthking/local-mcp/");
   if (host === "objects.githubusercontent.com" || host === "release-assets.githubusercontent.com") return true;
-  if (host === "raw.githubusercontent.com") return pathname.startsWith("/ssesweb/local-mcp/main/");
-  if (host === "dl.localmcp.net") return pathname.startsWith("/releases/");
+  if (host === "raw.githubusercontent.com") return pathname.startsWith("/tthking/local-mcp/main/");
   return false;
 }
 
@@ -269,7 +268,7 @@ function extractReleaseRelativePath(primaryUrl) {
   const pathname = parsed.pathname || "";
   if (hasUnsafeUrlPath(pathname)) return "";
   if (parsed.hostname.toLowerCase() === "github.com") {
-    const prefix = "/ssesweb/local-mcp/";
+    const prefix = "/tthking/local-mcp/";
     if (pathname.startsWith(prefix)) return pathname.slice(prefix.length - 1);
   }
   return pathname;

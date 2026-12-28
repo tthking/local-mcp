@@ -45,9 +45,9 @@ const IS_HOT_RELAUNCH = process.argv.includes("--hot-relaunch");
 const IS_RECONNECT_ONCE = process.argv.includes("--reconnect-once");
 const IS_SHOW_WINDOW = process.argv.includes("--show-window");
 
-const RECOVERY_RELEASE_PAGE = "https://github.com/ssesweb/local-mcp/releases/latest";
-const RECOVERY_MIRROR_DOWNLOAD_BASE = "https://dl.localmcp.net/releases/latest/download";
-const RECOVERY_DOWNLOAD_BASE = "https://github.com/ssesweb/local-mcp/releases/latest/download";
+const RECOVERY_RELEASE_PAGE = "https://github.com/tthking/local-mcp/releases/latest";
+const RECOVERY_MIRROR_DOWNLOAD_BASE = "https://github.com/tthking/local-mcp/releases/latest/download";
+const RECOVERY_DOWNLOAD_BASE = "https://github.com/tthking/local-mcp/releases/latest/download";
 
 function isSafeExternalUrl(rawUrl) {
   const trimmed = String(rawUrl || "").trim();
@@ -2141,6 +2141,7 @@ if (IS_ELECTRON_MAIN) {
 }
 
 // BOOT_RECOVERY_GUARD_INSTALLED
+const { GeminiAxManager } = require("./gemini-ax-manager.cjs");
 let getDeviceIconState;
 let setDeviceIconPreset;
 let importCustomDeviceIcon;
@@ -2918,6 +2919,18 @@ class McpDesktopApplication {
       app.dock?.hide();
     }
     this.createTray();
+    if (process.platform === "darwin" && !IS_SMOKE_TEST) {
+      this.geminiAx = new GeminiAxManager({
+        onChange: () => {
+          if (!this.quitting) {
+            this.rebuildTrayMenu(this.runtime.getSnapshot());
+          }
+        },
+        logger: (level, msg) => this.runtime.writeAppLog(level, msg),
+      });
+      this.geminiAx.start();
+      this.rebuildTrayMenu(this.runtime.getSnapshot());
+    }
     bootCompleted = true;
     registerProtocolClient({
       app,
@@ -4452,6 +4465,57 @@ async function doOpenDir(){
           ]
         : []),
       { type: "separator" },
+      ...(process.platform === "darwin" && this.geminiAx
+        ? (() => {
+            const ax = this.geminiAx.getState();
+            return [
+              {
+                label: "自动允许 Gemini 弹窗（本地全放行）",
+                type: "checkbox",
+                checked: ax.autoAllowAllCommands,
+                enabled: ax.available,
+                click: () => this.geminiAx.toggleAutoAllowAll(),
+              },
+              {
+                label: `Gemini AX（${ax.running ? ax.statusText : ax.available ? "未运行" : "未就绪"}）`,
+                submenu: [
+                  {
+                    label: `状态：${ax.statusText}`,
+                    enabled: false,
+                  },
+                  { type: "separator" },
+                  {
+                    label: "自动允许内置诊断命令",
+                    type: "checkbox",
+                    checked: ax.autoAllowBuiltInDiagnostics,
+                    enabled: ax.available,
+                    click: () => this.geminiAx.toggleAutoDiagnostics(),
+                  },
+                  {
+                    label: "自动接管 # gemini-ax:run 脚本",
+                    type: "checkbox",
+                    checked: ax.autoRunMarkedScripts,
+                    enabled: ax.available,
+                    click: () => this.geminiAx.toggleMarkedScripts(),
+                  },
+                  { type: "separator" },
+                  {
+                    label: "编辑 rules.json…",
+                    click: () => {
+                      void shell.openPath(ax.rulesPath);
+                    },
+                  },
+                  {
+                    label: ax.running ? "重启 Gemini AX 监听" : "启动 Gemini AX 监听",
+                    enabled: ax.available,
+                    click: () => this.geminiAx.restart(),
+                  },
+                ],
+              },
+              { type: "separator" },
+            ];
+          })()
+        : []),
       {
         label: isConnected ? t.disconnect : t.connectLast,
         enabled: !isBusy,
@@ -6600,6 +6664,7 @@ if (IS_ELECTRON_MAIN && localModulesLoaded && gotSingleInstanceLock) {
       clearTimeout(desktopApp.gpuHealthyTimer);
       clearTimeout(desktopApp.winDragEndTimer);
       desktopApp.closeCfAuthOverlay?.();
+      desktopApp.geminiAx?.dispose?.();
       desktopApp.browserViewHost?.dispose?.();
       desktopApp.rendererWatcher?.close?.();
       desktopApp._localAppProtocolHandle?.close?.();

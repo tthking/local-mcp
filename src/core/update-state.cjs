@@ -26,9 +26,9 @@ const UPDATE_CHANNELS = Object.freeze([
   "preview",
 ]);
 
-const DEFAULT_UPDATE_POLICY = "auto_hot_notify_restart";
+const DEFAULT_UPDATE_POLICY = "disabled";
 const DEFAULT_UPDATE_CHANNEL = "stable";
-const DEFAULT_RELEASE_URL = "https://github.com/ssesweb/local-mcp/releases/latest";
+const DEFAULT_RELEASE_URL = "https://github.com/tthking/local-mcp/releases/latest";
 const MAX_HIGHLIGHTS = 3;
 const MAX_SUMMARY_CHARS = 140;
 const MAX_HIGHLIGHT_CHARS = 160;

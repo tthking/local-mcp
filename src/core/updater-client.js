@@ -27,9 +27,9 @@ const {
 } = updateState;
 
 const DEFAULT_UPDATE_SOURCES = [
-  "https://api.github.com/repos/ssesweb/local-mcp/releases/latest",
-  "https://raw.githubusercontent.com/ssesweb/local-mcp/main/version.json",
-  "https://cdn.jsdelivr.net/gh/ssesweb/local-mcp@main/version.json",
+  "https://api.github.com/repos/tthking/local-mcp/releases/latest",
+  "https://raw.githubusercontent.com/tthking/local-mcp/main/version.json",
+  "https://cdn.jsdelivr.net/gh/tthking/local-mcp@main/version.json",
 ];
 
 function readJsonSafe(filePath) {

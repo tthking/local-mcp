@@ -1,7 +1,7 @@
 "use strict";
 
 const DEFAULT_RELEASE_MIRROR_ORIGIN = "https://dl.localmcp.net";
-const GITHUB_RELEASE_REPO = "ssesweb/local-mcp";
+const GITHUB_RELEASE_REPO = "tthking/local-mcp";
 const GITHUB_RELEASE_PATH_PREFIX = `/${GITHUB_RELEASE_REPO}/releases/`;
 const GITHUB_RAW_MAIN_PREFIX = `/${GITHUB_RELEASE_REPO}/main/`;
 const DISABLED_MIRROR_TOKENS = new Set(["none", "off", "false", "0", "disabled", "disable"]);

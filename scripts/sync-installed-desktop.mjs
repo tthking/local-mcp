@@ -353,6 +353,12 @@ export function syncInstalledDesktopApp({
     }
   }
 
+  const srcDesktopBin = path.join(srcDesktopDir, "bin");
+  const dstDesktopBin = path.join(dstDesktopDir, "bin");
+  if (fs.existsSync(srcDesktopBin)) {
+    copyDirectoryClean(srcDesktopBin, dstDesktopBin);
+  }
+
   const srcRendererDist = path.join(srcDesktopDir, "renderer-dist");
   const dstRendererDist = path.join(dstDesktopDir, "renderer-dist");
   if (fs.existsSync(srcRendererDist)) {

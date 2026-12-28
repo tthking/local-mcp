@@ -152,16 +152,14 @@ const CLOUDFLARE_PROTOCOL_PREF_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const CLOUDFLARE_PROXY_PREF_TTL_MS = 24 * 60 * 60 * 1000;
 
 const UPDATE_SOURCES = [
-  "https://dl.localmcp.net/version.json",
-  "https://api.github.com/repos/ssesweb/local-mcp/releases/latest",
-  "https://raw.githubusercontent.com/ssesweb/local-mcp/main/version.json",
-  "https://cdn.jsdelivr.net/gh/ssesweb/local-mcp@main/version.json",
+  "https://api.github.com/repos/tthking/local-mcp/releases/latest",
+  "https://raw.githubusercontent.com/tthking/local-mcp/main/version.json",
+  "https://cdn.jsdelivr.net/gh/tthking/local-mcp@main/version.json",
 ];
 
 const PREVIEW_UPDATE_SOURCES = [
-  "https://dl.localmcp.net/releases/download/preview/preview-version.json",
-  "https://github.com/ssesweb/local-mcp/releases/download/preview/preview-version.json",
-  "https://api.github.com/repos/ssesweb/local-mcp/releases/tags/preview",
+  "https://github.com/tthking/local-mcp/releases/download/preview/preview-version.json",
+  "https://api.github.com/repos/tthking/local-mcp/releases/tags/preview",
 ];
 
 const COMMUNITY_QQ_GROUP = "801123215";
@@ -3201,8 +3199,8 @@ class RuntimeManager extends EventEmitter {
     // GitHub's rolling preview API is merged after version.json. Its mutable
     // aliases can refer to different releases at different CDN edges.
     const version = String(cand?.latestVersion || "").replace(/^v/i, "");
-    const archive = "https://github.com/ssesweb/local-mcp/releases/download/v" + version;
-    const rolling = "https://github.com/ssesweb/local-mcp/releases/download/preview/";
+    const archive = "https://github.com/tthking/local-mcp/releases/download/v" + version;
+    const rolling = "https://github.com/tthking/local-mcp/releases/download/preview/";
     const pinned = /^\d+\.\d+\.\d+-(alpha|beta|rc)\.\d+$/.test(version) &&
       [manifestUrl, deltaUrl, String(cand?.downloadUrl || "")].some((url) =>
         url.startsWith(rolling) || url.startsWith(archive + "/")) &&
@@ -4733,7 +4731,7 @@ class RuntimeManager extends EventEmitter {
       autoConnect: false,
       autoCopyOnConnect: !hasConfiguredFixedDomain({ cfAuthHostname: seedCfHost }),
       autoCopyOnConnectExplicit: false,
-      autoUpdate: true,
+      autoUpdate: false,
       updatePolicy: DEFAULT_UPDATE_POLICY,
       updateChannel: normalizeUpdateChannel("", this.appVersion),
       notifyAgentOnUpdate: true,

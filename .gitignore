@@ -4,6 +4,7 @@ node_modules/
 GUIDE.md
 .bin/
 bin/
+.build/
 .mcp-logs/
 .mcp-audit/
 .mcp-artifacts/
