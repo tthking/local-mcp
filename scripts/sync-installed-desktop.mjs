@@ -359,6 +359,12 @@ export function syncInstalledDesktopApp({
     copyDirectoryClean(srcDesktopBin, dstDesktopBin);
   }
 
+  const srcWinHelperDir = path.join(srcRoot, "native", "gemini-ax-win");
+  const dstWinHelperDir = path.join(dstApp, "native", "gemini-ax-win");
+  if (fs.existsSync(srcWinHelperDir)) {
+    copyDirectoryClean(srcWinHelperDir, dstWinHelperDir);
+  }
+
   const srcRendererDist = path.join(srcDesktopDir, "renderer-dist");
   const dstRendererDist = path.join(dstDesktopDir, "renderer-dist");
   if (fs.existsSync(srcRendererDist)) {

@@ -2919,7 +2919,7 @@ class McpDesktopApplication {
       app.dock?.hide();
     }
     this.createTray();
-    if (process.platform === "darwin" && !IS_SMOKE_TEST) {
+    if ((process.platform === "darwin" || process.platform === "win32") && !IS_SMOKE_TEST) {
       this.geminiAx = new GeminiAxManager({
         onChange: () => {
           if (!this.quitting) {
@@ -4465,7 +4465,7 @@ async function doOpenDir(){
           ]
         : []),
       { type: "separator" },
-      ...(process.platform === "darwin" && this.geminiAx
+      ...((process.platform === "darwin" || process.platform === "win32") && this.geminiAx
         ? (() => {
             const ax = this.geminiAx.getState();
             return [

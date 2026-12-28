@@ -18,11 +18,17 @@ const DEFAULT_RULES = Object.freeze({
   adbSDKRoots: ["Library/Android/sdk", "android-sdk"],
 });
 
-function getRulesFilePath() {
+function getRulesFilePath(platform = process.platform) {
+  if (platform === "win32") {
+    const appData =
+      String(process.env.APPDATA || "").trim() ||
+      path.join(os.homedir(), "AppData", "Roaming");
+    return path.join(appData, "Gemini AX", "rules.json");
+  }
   return path.join(os.homedir(), "Library", "Application Support", "Gemini AX", "rules.json");
 }
 
-function resolveHelperBinaryPath() {
+function resolveMacHelperBinaryPath() {
   const candidates = [
     path.join(__dirname, "bin", "gemini-ax-helper"),
     path.resolve(__dirname, "..", "desktop", "bin", "gemini-ax-helper"),
@@ -35,18 +41,70 @@ function resolveHelperBinaryPath() {
   return "";
 }
 
+function resolveWinHelperScriptPath() {
+  const candidates = [
+    path.resolve(__dirname, "..", "native", "gemini-ax-win", "gemini-ax-win.ps1"),
+    path.join(__dirname, "bin", "gemini-ax-win.ps1"),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) return candidate;
+    } catch {}
+  }
+  return "";
+}
+
+function resolveHelperLaunchSpec({ platform = process.platform, rulesPath = "" } = {}) {
+  if (platform === "darwin") {
+    const bin = resolveMacHelperBinaryPath();
+    if (!bin) return null;
+    return {
+      kind: "macos-ax",
+      command: bin,
+      args: ["--headless"],
+      path: bin,
+    };
+  }
+  if (platform === "win32") {
+    const scriptPath = resolveWinHelperScriptPath();
+    if (!scriptPath) return null;
+    const args = [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-WindowStyle",
+      "Hidden",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      scriptPath,
+    ];
+    if (rulesPath) {
+      args.push("-RulesPath", rulesPath);
+    }
+    return {
+      kind: "windows-uia",
+      command: "powershell.exe",
+      args,
+      path: scriptPath,
+    };
+  }
+  return null;
+}
+
 class GeminiAxManager {
-  constructor({ onChange = null, logger = null } = {}) {
+  constructor({ onChange = null, logger = null, platform = process.platform } = {}) {
     this.onChange = typeof onChange === "function" ? onChange : null;
     this.logger = typeof logger === "function" ? logger : null;
-    this.supported = process.platform === "darwin";
+    this.platform = platform;
+    this.supported = platform === "darwin" || platform === "win32";
     this.child = null;
     this.disposed = false;
     this.restartTimer = null;
     this.restartAttempts = 0;
     this.statusText = "未启动";
     this.lastError = "";
-    this.rulesPath = getRulesFilePath();
+    this.rulesPath = getRulesFilePath(platform);
   }
 
   log(level, msg) {
@@ -97,10 +155,12 @@ class GeminiAxManager {
 
   getState() {
     const rules = this.readRules();
-    const binaryPath = resolveHelperBinaryPath();
+    const spec = resolveHelperLaunchSpec({ platform: this.platform, rulesPath: this.rulesPath });
     return {
       supported: this.supported,
-      available: Boolean(this.supported && binaryPath),
+      platform: this.platform,
+      backend: spec ? spec.kind : "none",
+      available: Boolean(this.supported && spec),
       running: Boolean(this.child && !this.child.killed && this.child.exitCode === null),
       statusText: this.statusText,
       lastError: this.lastError,
@@ -113,9 +173,12 @@ class GeminiAxManager {
 
   notifyReload() {
     if (this.child && !this.child.killed && this.child.exitCode === null) {
-      try {
-        this.child.kill("SIGUSR1");
-      } catch {}
+      if (this.platform === "darwin") {
+        try {
+          this.child.kill("SIGUSR1");
+        } catch {}
+      }
+      // On Windows, gemini-ax-win.ps1 hot-reloads rules.json automatically on file mtime change.
     } else if (this.supported && !this.disposed) {
       this.start();
     }
@@ -124,19 +187,23 @@ class GeminiAxManager {
   start() {
     if (!this.supported || this.disposed) return false;
     if (this.child && !this.child.killed && this.child.exitCode === null) return true;
-    const bin = resolveHelperBinaryPath();
-    if (!bin) {
-      this.statusText = "缺少 helper 二进制";
-      this.lastError = "未找到 desktop/bin/gemini-ax-helper";
+    const spec = resolveHelperLaunchSpec({ platform: this.platform, rulesPath: this.rulesPath });
+    if (!spec) {
+      this.statusText = "缺少 helper 文件";
+      this.lastError =
+        this.platform === "win32"
+          ? "未找到 native/gemini-ax-win/gemini-ax-win.ps1"
+          : "未找到 desktop/bin/gemini-ax-helper";
       this.emitChange();
       return false;
     }
     clearTimeout(this.restartTimer);
     this.restartTimer = null;
     try {
-      const child = spawn(bin, ["--headless"], {
+      const child = spawn(spec.command, spec.args, {
         stdio: ["ignore", "pipe", "pipe"],
         detached: false,
+        windowsHide: true,
       });
       this.child = child;
       this.statusText = "正在启动…";
@@ -173,9 +240,15 @@ class GeminiAxManager {
           this.emitChange();
           return;
         }
-        this.statusText = code === 77 ? "缺少辅助功能权限" : `已退出 (${signal || code})`;
+        if (code === 77) {
+          this.statusText = "缺少辅助功能权限";
+        } else if (code === 78) {
+          this.statusText = "缺少 Windows UIAutomation 组件";
+        } else {
+          this.statusText = `已退出 (${signal || code})`;
+        }
         this.emitChange();
-        if (code !== 77 && this.restartAttempts < 5) {
+        if (code !== 77 && code !== 78 && this.restartAttempts < 5) {
           this.restartAttempts += 1;
           const delayMs = Math.min(15000, 2000 * this.restartAttempts);
           this.restartTimer = setTimeout(() => this.start(), delayMs);
@@ -210,7 +283,11 @@ class GeminiAxManager {
     if (this.child && !this.child.killed && this.child.exitCode === null) {
       try {
         this.child.kill("SIGTERM");
-      } catch {}
+      } catch {
+        try {
+          this.child.kill();
+        } catch {}
+      }
     }
     this.child = null;
     this.statusText = "已停止";
@@ -243,5 +320,7 @@ class GeminiAxManager {
 module.exports = {
   GeminiAxManager,
   getRulesFilePath,
-  resolveHelperBinaryPath,
+  resolveHelperLaunchSpec,
+  resolveMacHelperBinaryPath,
+  resolveWinHelperScriptPath,
 };
