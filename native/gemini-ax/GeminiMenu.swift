@@ -35,6 +35,12 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var presentedReviews: [CommandReview] = []
     private var attemptedReviews: [CommandReview] = []
     private var retryCounts: [String: Int] = [:]
+    private var patrolInProgress = false
+    private var patrolReturnID: String?
+    private var patrolWork: DispatchWorkItem?
+    private var lastPatrolledAt: [String: Date] = [:]
+    private let patrolIdleThreshold: TimeInterval = 4.0
+    private let patrolCooldown: TimeInterval = 12.0
     private var panel: CommandReviewPanel?
     private var toastPanel: ScriptToastPanel?
     private var toastDismissWork: DispatchWorkItem?
@@ -121,6 +127,7 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         jevRequest?.task.cancel()
         unreadableNoticeWork?.cancel()
         stabilityCheckWork?.cancel()
+        patrolWork?.cancel()
         monitor?.stopObserving()
     }
 
@@ -320,6 +327,58 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0.2, delay), execute: work)
     }
 
+    private func maybePatrolBackgroundConversation() {
+        guard !patrolInProgress, let monitor else { return }
+        let anyEvent = CGEventType(rawValue: ~0)!
+        let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyEvent)
+        guard idleSeconds >= patrolIdleThreshold else { return }
+
+        let conversations = monitor.listSidebarConversations()
+        let now = Date()
+        let candidates = conversations
+            .filter { !$0.isCurrent && $0.isActiveTask }
+            .filter { conv in
+                guard let last = lastPatrolledAt[conv.id] else { return true }
+                return now.timeIntervalSince(last) >= patrolCooldown
+            }
+            .sorted { a, b in
+                if a.isWaiting != b.isWaiting { return a.isWaiting }
+                let la = lastPatrolledAt[a.id] ?? .distantPast
+                let lb = lastPatrolledAt[b.id] ?? .distantPast
+                return la < lb
+            }
+        guard let target = candidates.first else { return }
+
+        let originalID = conversations.first(where: { $0.isCurrent })?.id
+        lastPatrolledAt[target.id] = now
+        guard monitor.pressSidebarConversation(id: target.id) else { return }
+
+        patrolInProgress = true
+        patrolReturnID = originalID
+        updateStatus("正在巡检后台会话：\(target.title)")
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            self?.monitor?.scheduleScan()
+        }
+
+        patrolWork?.cancel()
+        let returnWork = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.patrolWork = nil
+            let returnID = self.patrolReturnID
+            self.patrolReturnID = nil
+            self.patrolInProgress = false
+            let anyEvent = CGEventType(rawValue: ~0)!
+            let recentIdle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyEvent)
+            if recentIdle >= 1.5, let returnID, !self.approving {
+                _ = self.monitor?.pressSidebarConversation(id: returnID)
+            }
+            self.monitor?.scheduleScan()
+        }
+        patrolWork = returnWork
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.3, execute: returnWork)
+    }
+
     private func updatePending(count cardCount: Int, reviews allReviews: [CommandReview]) {
         if cardCount > 0 || !allReviews.isEmpty { reloadRules() }
         let allowMarked = rules?.markedScriptsEnabled ?? true
@@ -378,6 +437,12 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if unreadable && !unreadableNoticeDismissed {
             scheduleUnreadableNotice()
             return
+        }
+
+        if pendingCount == 0 && !patrolInProgress &&
+            rules?.allowAllCommandsEnabled == true &&
+            rules?.patrolBackgroundChatsEnabled == true {
+            maybePatrolBackgroundConversation()
         }
 
         for candidate in reviews where !attemptedReviews.contains(where: candidate.matches) {

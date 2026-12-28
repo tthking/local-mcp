@@ -15,6 +15,7 @@ struct ApprovalRules: Codable, Equatable {
     var jevThreshold: Double?
     var jevInstructions: String?
     var autoRunMarkedScripts: Bool?
+    var autoPatrolBackgroundChats: Bool?
 
     static let file = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Gemini AX/rules.json")
@@ -37,6 +38,10 @@ struct ApprovalRules: Codable, Equatable {
 
     var allowAllCommandsEnabled: Bool {
         autoAllowAllCommands ?? false
+    }
+
+    var patrolBackgroundChatsEnabled: Bool {
+        autoPatrolBackgroundChats ?? false
     }
 
     func requiresReview(_ command: String) -> Bool {

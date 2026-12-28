@@ -419,6 +419,16 @@ private struct Conversation {
     let rows: [Node]
 }
 
+struct SidebarConversation {
+    let id: String
+    let title: String
+    let description: String
+    let isWaiting: Bool
+    let isActiveTask: Bool
+    let isCurrent: Bool
+    let element: AXUIElement
+}
+
 final class Monitor {
     private let application: AXUIElement
     private let autoAllowReadOnly: Bool
@@ -773,6 +783,78 @@ final class Monitor {
             DispatchQueue.main.async { onPrompts(cardCount, reviews) }
         }
         updateSubscriptions(containers)
+    }
+
+    func listSidebarConversations() -> [SidebarConversation] {
+        guard let windows = axValue(application, kAXWindowsAttribute) as? [AXUIElement],
+              let window = windows.first else { return [] }
+        let rawWinTitle = ((axValue(window, kAXTitleAttribute) as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let activeTitle: String = {
+            if rawWinTitle.hasPrefix("Gemini - ") {
+                return String(rawWinTitle.dropFirst("Gemini - ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return rawWinTitle
+        }()
+
+        var results: [SidebarConversation] = []
+        var visited = 0
+        let maxNodes = 400
+
+        func walk(_ element: AXUIElement, depth: Int, inSidebar: Bool) {
+            if depth > 8 || visited >= maxNodes { return }
+            visited += 1
+            let role = (axValue(element, kAXRoleAttribute) as? String) ?? ""
+            let id = (axValue(element, kAXIdentifierAttribute) as? String) ?? ""
+            let desc = (axValue(element, kAXDescriptionAttribute) as? String) ?? ""
+            let nowInSidebar = inSidebar || role == "AXOutline"
+
+            if role == "AXButton" && id.hasPrefix("sidebar.conversation.") {
+                let lower = desc.lowercased()
+                let isWaiting = lower.contains("等待输入") || lower.contains("需要输入") ||
+                    lower.contains("需要确认") || lower.contains("待确认") ||
+                    lower.contains("waiting for input") || lower.contains("needs input") ||
+                    lower.contains("needs attention")
+                let isActive = isWaiting || lower.contains("进行中") || lower.contains("in progress")
+                var cleanTitle = desc.trimmingCharacters(in: .whitespacesAndNewlines)
+                for sep in ["，", ","] {
+                    if let range = cleanTitle.range(of: sep, options: .backwards) {
+                        let tail = cleanTitle[range.upperBound...].lowercased()
+                        if tail.contains("进行中") || tail.contains("等待") || tail.contains("需要") ||
+                            tail.contains("progress") || tail.contains("waiting") || tail.contains("needs") {
+                            cleanTitle = String(cleanTitle[..<range.lowerBound])
+                        }
+                    }
+                }
+                cleanTitle = cleanTitle.trimmingCharacters(in: CharacterSet(charactersIn: "“”\"' "))
+                let isCurrent = !activeTitle.isEmpty && (cleanTitle == activeTitle || activeTitle.hasPrefix(cleanTitle))
+                results.append(SidebarConversation(
+                    id: id,
+                    title: cleanTitle.isEmpty ? id : cleanTitle,
+                    description: desc,
+                    isWaiting: isWaiting,
+                    isActiveTask: isActive,
+                    isCurrent: isCurrent,
+                    element: element
+                ))
+                return
+            }
+
+            if !nowInSidebar && (role == "AXScrollArea" || role == "AXWebArea") {
+                return
+            }
+            for child in (axValue(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
+                walk(child, depth: depth + 1, inSidebar: nowInSidebar)
+                if visited >= maxNodes { break }
+            }
+        }
+
+        walk(window, depth: 0, inSidebar: false)
+        return results
+    }
+
+    func pressSidebarConversation(id: String) -> Bool {
+        guard let target = listSidebarConversations().first(where: { $0.id == id }) else { return false }
+        return AXUIElementPerformAction(target.element, kAXPressAction as CFString) == .success
     }
 
     private func reviewCandidate() -> (count: Int, review: CommandReview?) {

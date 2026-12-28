@@ -4498,6 +4498,13 @@ async function doOpenDir(){
                     enabled: ax.available,
                     click: () => this.geminiAx.toggleMarkedScripts(),
                   },
+                  {
+                    label: "空闲时自动巡检后台会话",
+                    type: "checkbox",
+                    checked: ax.autoPatrolBackgroundChats,
+                    enabled: ax.available && ax.platform === "darwin",
+                    click: () => this.geminiAx.togglePatrolBackgroundChats(),
+                  },
                   { type: "separator" },
                   {
                     label: "编辑 rules.json…",

@@ -11,6 +11,7 @@ const DEFAULT_RULES = Object.freeze({
   autoAllowBuiltInDiagnostics: true,
   jevEnabled: false,
   autoRunMarkedScripts: true,
+  autoPatrolBackgroundChats: false,
   allowedDiagnostics: ["/usr/bin/true", "/bin/pwd", "/usr/bin/uname -m"],
   allowedCommands: [],
   reviewCommands: [],
@@ -168,6 +169,7 @@ class GeminiAxManager {
       autoAllowAllCommands: Boolean(rules.autoAllowAllCommands),
       autoAllowBuiltInDiagnostics: rules.autoAllowBuiltInDiagnostics !== false,
       autoRunMarkedScripts: rules.autoRunMarkedScripts !== false,
+      autoPatrolBackgroundChats: Boolean(rules.autoPatrolBackgroundChats),
     };
   }
 
@@ -313,6 +315,12 @@ class GeminiAxManager {
   toggleMarkedScripts() {
     this.writeRules((rules) => {
       rules.autoRunMarkedScripts = rules.autoRunMarkedScripts === false;
+    });
+  }
+
+  togglePatrolBackgroundChats() {
+    this.writeRules((rules) => {
+      rules.autoPatrolBackgroundChats = !Boolean(rules.autoPatrolBackgroundChats);
     });
   }
 }
