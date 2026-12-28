@@ -798,7 +798,7 @@ final class Monitor {
 
         var results: [SidebarConversation] = []
         var visited = 0
-        let maxNodes = 600
+        let maxNodes = 1200
 
         func walk(_ element: AXUIElement, depth: Int) {
             if depth > 12 || visited >= maxNodes { return }
@@ -827,7 +827,7 @@ final class Monitor {
                 }
                 cleanTitle = cleanTitle.trimmingCharacters(in: CharacterSet(charactersIn: "“”\"' "))
                 let isSelected = (axValue(element, kAXSelectedAttribute) as? Bool) == true
-                let isCurrent = isSelected || (!activeTitle.isEmpty && (cleanTitle == activeTitle || activeTitle.hasPrefix(cleanTitle) || cleanTitle.hasPrefix(activeTitle)))
+                let isCurrent = isSelected || (!activeTitle.isEmpty && !cleanTitle.isEmpty && (cleanTitle == activeTitle || activeTitle.hasPrefix(cleanTitle) || cleanTitle.hasPrefix(activeTitle)))
                 results.append(SidebarConversation(
                     id: id,
                     title: cleanTitle.isEmpty ? id : cleanTitle,
@@ -840,7 +840,7 @@ final class Monitor {
                 return
             }
 
-            if role == "AXWebArea" || role == "AXTextArea" || role == "AXHeading" {
+            if role == "AXWebArea" || role == "AXTextArea" || role == "AXHeading" || role == "AXStaticText" {
                 return
             }
             for child in (axValue(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
@@ -854,8 +854,14 @@ final class Monitor {
     }
 
     func pressSidebarConversation(id: String) -> Bool {
-        guard let target = listSidebarConversations().first(where: { $0.id == id }) else { return false }
-        return AXUIElementPerformAction(target.element, kAXPressAction as CFString) == .success
+        guard let target = listSidebarConversations().first(where: { $0.id == id }) else {
+            axLog.notice("Sidebar conversation not found: \(id, privacy: .public)")
+            return false
+        }
+        let status = AXUIElementPerformAction(target.element, kAXPressAction as CFString)
+        axLog.notice("Sidebar AXPress \(id, privacy: .public) returned \(status.rawValue, privacy: .public)")
+        // Gemini's SwiftUI sidebar AXButton performs the switch even when AXPress returns .failure (-25200) or .cannotComplete.
+        return status == .success || status == .failure || status == .cannotComplete
     }
 
     private func reviewCandidate() -> (count: Int, review: CommandReview?) {

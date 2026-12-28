@@ -352,6 +352,7 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let originalID = conversations.first(where: { $0.isCurrent })?.id
         lastPatrolledAt[target.id] = now
+        axLog.notice("Patrol switching from \(originalID ?? "nil", privacy: .public) to \(target.id, privacy: .public)")
         guard monitor.pressSidebarConversation(id: target.id) else { return }
 
         patrolInProgress = true
@@ -384,6 +385,7 @@ final class GeminiMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.patrolInProgress = false
             if let returnID {
                 let currentID = self.monitor?.listSidebarConversations().first(where: { $0.isCurrent })?.id
+                axLog.notice("Patrol return check: current=\(currentID ?? "nil", privacy: .public) target=\(targetID ?? "nil", privacy: .public) return=\(returnID, privacy: .public)")
                 if currentID == nil || currentID == targetID {
                     _ = self.monitor?.pressSidebarConversation(id: returnID)
                 }
