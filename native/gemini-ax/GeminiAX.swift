@@ -6,9 +6,12 @@ let axLog = Logger(subsystem: "local.geminiax.approval-helper", category: "Acces
 
 let geminiBundleID = "com.google.GeminiMacOS"
 private let allowButtonIDs: Set<String> = ["tab_stop_允许", "tab_stop_Allow"]
-private let denyButtonIDs: Set<String> = ["tab_stop_拒绝", "tab_stop_Deny", "tab_stop_取消", "tab_stop_Cancel"]
+private let denyButtonIDs: Set<String> = [
+    "tab_stop_拒绝", "tab_stop_不允许", "tab_stop_Deny", "tab_stop_Don't allow",
+    "tab_stop_Do not allow", "tab_stop_Disallow", "tab_stop_取消", "tab_stop_Cancel"
+]
 private let allowButtonLabels: Set<String> = ["允许", "allow", "允许访问", "allow access", "授予", "grant", "grant access"]
-private let denyButtonLabels: Set<String> = ["拒绝", "deny", "取消", "cancel"]
+private let denyButtonLabels: Set<String> = ["拒绝", "不允许", "deny", "don't allow", "do not allow", "disallow", "decline", "取消", "cancel"]
 private let commandTitles: Set<String> = ["运行命令", "Run command"]
 private let inlineCommandLabels: Set<String> = ["命令", "Command"]
 
@@ -35,9 +38,9 @@ func isPermissionPromptTitle(_ text: String) -> Bool {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty, trimmed.count <= 180 else { return false }
     let lower = trimmed.lowercased()
-    let chineseSignals = ["访问权限", "授予对", "授权访问", "允许 gemini", "查看和控制", "文件夹权限", "连接文件夹"]
+    let chineseSignals = ["访问权限", "授予对", "授权访问", "允许 gemini", "共享信息", "查看和控制", "文件夹权限", "连接文件夹"]
     if chineseSignals.contains(where: { lower.contains($0) }) { return true }
-    let englishSignals = ["grant access", "allow access", "access to", "allow gemini", "connect folder", "folder access", "permission"]
+    let englishSignals = ["grant access", "allow access", "access to", "allow gemini", "share information", "connect folder", "folder access", "permission"]
     return englishSignals.contains(where: { lower.contains($0) })
 }
 private let recentConversationRowCount = 8

@@ -35,6 +35,8 @@ $script:PermissionTitlePatterns = @(
   '要授予对.+的访问权限吗',
   '要允许\s*Gemini.+查看和控制',
   '要允许\s*Gemini.+访问',
+  '要允许\s*Gemini.+共享信息',
+  '要允许\s*Gemini',
   'Grant access to',
   'Allow access to',
   'Allow Gemini to'
@@ -45,7 +47,7 @@ $script:AllowButtonPatterns = @(
 )
 
 $script:DenyButtonPatterns = @(
-  '^(?:拒绝|取消|Deny|Cancel)(?:\s|$|\(|\[|Esc)'
+  '^(?:拒绝|不允许|取消|Deny|Don''t allow|Do not allow|Disallow|Decline|Cancel)(?:\s|$|\(|\[|Esc)'
 )
 
 function Test-MatchesAny([string]$text, [string[]]$patterns) {
@@ -68,7 +70,7 @@ function Test-PermissionPromptTitle([string]$title) {
 function Test-AllowButtonLabel([string]$label) {
   if ([string]::IsNullOrWhiteSpace($label)) { return $false }
   $t = $label.Trim()
-  if ($t -match '拒绝|取消|Deny|Cancel') { return $false }
+  if ($t -match '拒绝|不允许|取消|Deny|Don''t allow|Do not allow|Disallow|Decline|Cancel') { return $false }
   return (Test-MatchesAny $t $script:AllowButtonPatterns)
 }
 
@@ -140,6 +142,7 @@ function Read-ApprovalRules([string]$path) {
 if ($Check) {
   $checks = @(
     (Test-PermissionPromptTitle "要授予对“local-mcp”的访问权限吗？"),
+    (Test-PermissionPromptTitle "要允许 Gemini 共享信息来完成任务吗?"),
     (Test-PermissionPromptTitle "Grant access to `"local-mcp`"?"),
     (-not (Test-PermissionPromptTitle "普通聊天内容")),
     (Test-CommandPromptTitle "运行命令"),
@@ -147,7 +150,10 @@ if ($Check) {
     (Test-AllowButtonLabel "允许"),
     (Test-AllowButtonLabel "Allow Ctrl+Enter"),
     (-not (Test-AllowButtonLabel "取消 Esc")),
+    (-not (Test-AllowButtonLabel "不允许 Esc")),
     (Test-DenyButtonLabel "取消 Esc"),
+    (Test-DenyButtonLabel "不允许 Esc"),
+    (Test-DenyButtonLabel "Don't allow"),
     (Test-DenyButtonLabel "拒绝"),
     (Test-RuleAllows @{ autoAllowAllCommands = $true; reviewCommands = @() } "permission" "要授予对“local-mcp”的访问权限吗？"),
     (-not (Test-RuleAllows @{ autoAllowAllCommands = $false; reviewCommands = @() } "permission" "要授予对“local-mcp”的访问权限吗？")),
